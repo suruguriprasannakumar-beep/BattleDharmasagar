@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BattleDharma 3D</title>
+<style>
+body{margin:0;overflow:hidden;background:#000;font-family:Arial}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:10px;color:white;background:rgba(0,0,0,.5);z-index:10;font-weight:bold}
+#joy{position:fixed;bottom:30px;left:20px;width:120px;height:120px;background:rgba(255,255,255,.2);border-radius:50%;z-index:10}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;background:white;border-radius:50%}
+#fire{position:fixed;bottom:50px;right:20px;width:85px;height:85px;background:red;border:3px solid white;border-radius:50%;color:white;font-weight:bold;font-size:18px;z-index:10}
+#aim{position:fixed;bottom:150px;right:30px;width:55px;height:55px;background:rgba(0,0,0,.6);border:2px solid white;border-radius:50%;color:white;z-index:10}
+#center{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:white;font-size:30px;z-index:5}
+#start{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;color:white}
+button{padding:15px 40px;background:orange;border:none;font-size:22px;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="start"><h1 style="color:orange">BATTLEDHARMA</h1><h2>MINI PUBG 3D</h2><p>8 Enemies | Loot | Zone</p><button onclick="startGame()">START MATCH ▶</button></div>
+<div id="hud"><span id="hp">❤️ 100</span><span id="score">🔫 30 | 💀 0</span><span id="alive">ALIVE 9</span></div>
+<div id="center">+</div>
+<div id="joy"><div id="knob"></div></div>
+<button id="fire">FIRE</button>
+<button id="aim">AIM</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+let scene,camera,renderer,player={x:0,z:5,hp:100,ammo:30,kills:0},enemies=[],bullets=[],joyX=0,joyY=0,started=false,yaw=0,pitch=0,aiming=false;
+function startGame(){document.getElementById('start').style.display='none';started=true;init();}
+function init(){
+ scene=new THREE.Scene(); scene.background=new THREE.Color(0x87ceeb); scene.fog=new THREE.Fog(0x87ceeb,20,80);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,200);
+ renderer=new THREE.WebGLRenderer(); renderer.setSize(innerWidth,innerHeight); document.body.appendChild(renderer.domElement);
+ let light=new THREE.AmbientLight(0xffffff,0.8); scene.add(light);
+ let dir=new THREE.DirectionalLight(0xffffff,0.8); dir.position.set(10,20,10); scene.add(dir);
+ // Ground
+ let ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshLambertMaterial({color:0x5ea84a})); ground.rotation.x=-Math.PI/2; scene.add(ground);
+ // Houses
+ for(let i=0;i<6;i++){ let h=new THREE.Mesh(new THREE.BoxGeometry(8,4,6),new THREE.MeshLambertMaterial({color:0x8b4513})); h.position.set(-40+i*15,2,-20+(i%3)*15); scene.add(h);
+   let roof=new THREE.Mesh(new THREE.BoxGeometry(9,0.5,7),new THREE.MeshLambertMaterial({color:0xff0000})); roof.position.set(h.position.x,4.2,h.position.z); scene.add(roof); }
+ // Trees
+ for(let i=0;i<20;i++){ let t=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,3),new THREE.MeshLambertMaterial({color:0x654321})); t.position.set(Math.random()*100-50,1.5,Math.random()*100-50); scene.add(t);
+   let l=new THREE.Mesh(new THREE.SphereGeometry(2,8,8),new THREE.MeshLambertMaterial({color:0x006400})); l.position.set(t.position.x,4,t.position.z); scene.add(l); }
+ // Gun - bottom right
+ let gun=new THREE.Group(); let body=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.2,0.7),new THREE.MeshLambertMaterial({color:0x222222})); gun.add(body); gun.position.set(0.4,-0.4,-0.8); camera.add(gun); scene.add(camera);
+ // Enemies
+ for(let i=0;i<8;i++){ let e=new THREE.Group(); let b=new THREE.Mesh(new THREE.BoxGeometry(1,1.8,0.6),new THREE.MeshLambertMaterial({color:0xff0000})); b.position.y=0.9; e.add(b);
+   let head=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.6,0.6),new THREE.MeshLambertMaterial({color:0xffcc99})); head.position.y=2.1; e.add(head);
+   e.position.set(Math.random()*80-40,0,Math.random()*80-40); e.userData.hp=100; scene.add(e); enemies.push(e); }
+ animate();
+}
+let lastX=0,lastY=0;
+document.addEventListener('touchmove',e=>{ if(!started)return; let t=e.touches[0]; if(t.clientX>innerWidth/2){ yaw-=(t.clientX-lastX)*0.005; pitch-=(t.clientY-lastY)*0.005; pitch=Math.max(-1,Math.min(1,pitch)); } lastX=t.clientX; lastY=t.clientY; },{passive:true});
+document.addEventListener('touchstart',e=>{ lastX=e.touches[0].clientX; lastY=e.touches[0].clientY; },{passive:true});
+let joy=document.getElementById('joy'),knob=document.getElementById('knob');
+joy.addEventListener('touchmove',e=>{ let r=joy.getBoundingClientRect(); let x=e.touches[0].clientX-(r.left+60),y=e.touches[0].clientY-(r.top+60); joyX=x/60; joyY=y/60; knob.style.left=(35+x*0.5)+'px'; knob.style.top=(35+y*0.5)+'px'; },{passive:true});
+joy.addEventListener('touchend',()=>{joyX=0;joyY=0;knob.style.left='35px';knob.style.top='35px';});
+document.getElementById('fire').addEventListener('touchstart',e=>{ e.preventDefault(); shoot(); });
+document.getElementById('aim').addEventListener('click',()=>{ aiming=!aiming; camera.fov=aiming?40:75; camera.updateProjectionMatrix(); });
+function shoot(){ if(player.ammo<=0){player.ammo=30;return;} player.ammo--; document.getElementById('score').innerText=`🔫 ${player.ammo} | 💀 ${player.kills}`;
+ // Raycast - hit enemy
+ let ray=new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ let hits=ray.intersectObjects(enemies,true);
+ if(hits.length>0){ let root=hits[0].object; while(root.parent && !enemies.includes(root)) root=root.parent; if(enemies.includes(root)){ root.userData.hp-=50; if(root.userData.hp<=0){ scene.remove(root); enemies=enemies.filter(x=>x!==root); player.kills++; document.getElementById('score').innerText=`🔫 ${player.ammo} | 💀 ${player.kills}`; document.getElementById('alive').innerText=`ALIVE ${enemies.length+1}`; if(enemies.length===0) alert('🏆 WINNER WINNER CHICKEN DINNER!'); } } }
+}
+function animate(){ requestAnimationFrame(animate); if(!started)return;
+ // Move player
+ let speed=0.15; camera.position.x+=Math.sin(yaw)*joyY*speed + Math.cos(yaw)*joyX*speed; camera.position.z+=Math.cos(yaw)*joyY*speed - Math.sin(yaw)*joyX*speed; camera.position.y=1.7;
+ camera.rotation.order='YXZ'; camera.rotation.y=yaw; camera.rotation.x=pitch;
+ // Enemies walk to player
+ enemies.forEach(e=>{ let dx=camera.position.x-e.position.x, dz=camera.position.z-e.position.z; let d=Math.sqrt(dx*dx+dz*dz); if(d>3){ e.position.x+=dx/d*0.02; e.position.z+=dz/d*0.02; } e.lookAt(camera.position.x,0,camera.position.z); });
+ renderer.render(scene,camera);
+}
+</script>
+</body>
+</html>
